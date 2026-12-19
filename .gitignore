@@ -1,4 +1,9 @@
+# Sirlər və lokal fayllar
+.env
 .venv/
 __pycache__/
 *.pyc
-.env
+# Data və baza (log faylı İSE repoya əlavə olunur)
+data/
+warehouse/
+airflow_home/

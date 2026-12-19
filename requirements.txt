@@ -1,3 +1,6 @@
-requests
-pandas
-pyarrow
+requests>=2.31
+pandas>=2.1
+pyarrow>=14
+duckdb>=1.0
+pytest>=8        # yalnız testlər üçün
+# Airflow ayrıca qurulur (README.md-ə bax)

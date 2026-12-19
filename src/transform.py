@@ -1,63 +1,63 @@
+"""TRANSFORM: bronze -> silver (Parquet, düzgün tiplər) -> gold (sensor/gün aqreqatı)."""
+from __future__ import annotations
 
 import json
-import pandas as pd
-from pathlib import Path
 import logging
+import re
+from pathlib import Path
 
-logging.basicConfig(
-    filename="logs/pipeline.log",
-    level=logging.INFO
-)
+import pandas as pd
 
-def transform(day):
-    bronze_dir = Path("bronze") / day
-    records = []
+from . import config
 
-    for file in sorted(bronze_dir.glob("page_*.json")):
-        with open(file, encoding="utf-8") as f:
-            data = json.load(f)
-            records.extend(data["items"])
+log = logging.getLogger("w4.transform")
 
-    if not records:
-        raise ValueError("Bronze məlumatları tapılmadı!")
 
-    df = pd.DataFrame(records)
+def _page_no(p: Path) -> int:
+    return int(re.search(r"page_(\d+)\.json$", p.name).group(1))
 
-    df["ts"] = pd.to_datetime(df["ts"])
-    df["temp_c"] = pd.to_numeric(df["temp_c"])
-    df["pm25"] = pd.to_numeric(df["pm25"])
-    df["day"] = df["ts"].dt.strftime("%Y-%m-%d")
 
-    silver_dir = Path("silver") / day
-    gold_dir = Path("gold") / day
+def build_silver(day: str) -> Path:
+    files = sorted((config.BRONZE_DIR / day).glob("page_*.json"), key=_page_no)
+    if not files:
+        raise FileNotFoundError(f"bronze yoxdur: {day}")
+    rows = []
+    for f in files:
+        rows.extend(json.loads(f.read_text(encoding="utf-8"))["items"])
 
-    silver_dir.mkdir(parents=True, exist_ok=True)
-    gold_dir.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows)
+    df = df.astype({"sensor": "string", "city": "string"})
+    df["ts"] = pd.to_datetime(df["ts"], format="%Y-%m-%dT%H:%M:%S")
+    df["temp_c"] = pd.to_numeric(df["temp_c"], errors="coerce").astype("float64")
+    df["pm25"] = pd.to_numeric(df["pm25"], errors="coerce").astype("float64")
 
-    df.to_parquet(
-        silver_dir / "readings.parquet",
-        index=False
-    )
+    n_raw = len(df)
+    df = (df.drop_duplicates(["sensor", "ts"], keep="last")
+            .sort_values(["sensor", "ts"]).reset_index(drop=True))
+    nulls = int(df[["temp_c", "pm25"]].isna().sum().sum())
+    out = config.SILVER_DIR / day / "readings.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out, index=False)
+    log.info("SILVER_DONE date=%s rows_raw=%d rows=%d duplicates_removed=%d nulls=%d sensors=%d",
+             day, n_raw, len(df), n_raw - len(df), nulls, df["sensor"].nunique())
+    return out
 
-    gold = df.groupby(["sensor", "day"]).agg(
-        avg_temp=("temp_c", "mean"),
-        max_pm25=("pm25", "max"),
-        hours_above_35=("pm25", lambda x: (x > 35).sum())
-    ).reset_index()
 
-    gold["avg_temp"] = gold["avg_temp"].round(2)
+def build_gold(day: str) -> Path:
+    df = pd.read_parquet(config.SILVER_DIR / day / "readings.parquet")
+    df["day"] = df["ts"].dt.floor("D")
+    gold = (df.groupby(["sensor", "day", "city"], as_index=False)
+              .agg(avg_temp_c=("temp_c", "mean"),
+                   max_pm25=("pm25", "max"),
+                   hours_pm25_gt35=("pm25", lambda s: int((s > config.PM25_LIMIT).sum()))))
+    gold["avg_temp_c"] = gold["avg_temp_c"].round(2)
+    out = config.GOLD_DIR / day / "daily.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    gold.to_parquet(out, index=False)
+    log.info("GOLD_DONE date=%s rows=%d", day, len(gold))
+    return out
 
-    gold.to_parquet(
-        gold_dir / "summary.parquet",
-        index=False
-    )
 
-    logging.info(
-        f"Transform completed: {len(df)} rows, {len(gold)} gold rows"
-    )
-
-    print("Silver və Gold məlumatları yaradıldı!")
-    print(gold)
-
-if __name__ == "__main__":
-    transform("2026-11-03")
+def transform_day(day: str) -> Path:
+    build_silver(day)
+    return build_gold(day)
