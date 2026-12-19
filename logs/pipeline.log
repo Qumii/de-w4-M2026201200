@@ -1,0 +1,19 @@
+2026-12-20 01:45:32,637 | INFO | Request page=1, status=200
+2026-12-20 01:45:32,639 | INFO | Saved page=1, items=20
+2026-12-20 01:45:34,662 | INFO | Request page=2, status=200
+2026-12-20 01:45:34,664 | INFO | Saved page=2, items=20
+2026-12-20 01:45:36,729 | INFO | Request page=3, status=200
+2026-12-20 01:45:36,731 | INFO | Saved page=3, items=20
+2026-12-20 01:45:38,792 | INFO | Request page=4, status=200
+2026-12-20 01:45:38,794 | INFO | Saved page=4, items=12
+2026-12-20 01:45:38,828 | INFO | Extract completed: date=2026-11-03, total=72
+2026-12-20 01:48:27,248 | INFO | Request page=1, status=200
+2026-12-20 01:48:27,249 | INFO | Saved page=1, items=20
+2026-12-20 01:48:29,323 | INFO | Request page=2, status=200
+2026-12-20 01:48:29,325 | INFO | Saved page=2, items=20
+2026-12-20 01:48:31,361 | INFO | Request page=3, status=200
+2026-12-20 01:48:31,363 | INFO | Saved page=3, items=20
+2026-12-20 01:48:33,434 | INFO | Request page=4, status=200
+2026-12-20 01:48:33,435 | INFO | Saved page=4, items=12
+2026-12-20 01:48:33,454 | INFO | Extract completed: date=2026-11-03, total=72
+INFO:root:Transform completed: 72 rows, 3 gold rows
